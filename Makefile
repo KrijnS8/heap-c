@@ -1,0 +1,31 @@
+NAME = ./app
+
+CC = gcc
+CFLAGS = -Wall -Wextra -g #-Werror
+RM = rm -rf
+
+SRC = main.c
+
+OBJ_FOLDER = objs
+OBJ = $(SRC:%.c=$(OBJ_FOLDER)/%.o)
+
+
+$(NAME): $(OBJ)
+	$(CC) $(CFLAGS) $(OBJ) -o $(NAME)
+
+$(OBJ_FOLDER)/%.o: %.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	@$(RM) $(OBJ)
+
+fclean: clean
+	@$(RM) $(NAME) $(OBJ_FOLDER)
+
+
+re: fclean all
+
+.PHONY: all clean fclean re
+	
+	
