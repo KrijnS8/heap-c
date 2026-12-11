@@ -6,18 +6,27 @@
 #include "heap.h"
 
 /**
- * Enlarge heap and create a new block of a certain size
+ * Finds the uppermost memory block on the heap; assumes blocks is not NULL
+ */
+static heap_block_t *upper_block() {
+	intrusive_list_t *current = &get_heap()->blocks->list;
+
+	while (current->next) {
+		current = current->next;
+	}
+	return container_of(current, heap_block_t, list);
+}
+
+/**
+ * Create a new memory block of a certain size;
+ * this function calls sbrk and increases the heap
  * @param content_size size of content data
  * @param state initialial block state
- * @param next next block in memory
- * @param prev previous block in memory
  * @return the created block
  */
 static heap_block_t *create_block(
 	size_t content_size,
-	block_state_t state,
-	intrusive_list_t *next,
-	intrusive_list_t *prev
+	block_state_t state
 ) {
 	// TODO: fix alignment issues
 	void *start = sbrk(sizeof(heap_block_t) + content_size);
@@ -32,18 +41,22 @@ static heap_block_t *create_block(
 	block->end = end;
 	block->size = (char *)block->end - (char *)block->start;
 	block->state = state;
-	block->list.next = next;
-	block->list.prev = prev;
-
-	// Left neighbour
-	if (block->list.prev)
-		block->list.prev->next = &block->list; 
+	block->list.next = NULL;
+	block->list.prev = NULL;
 
 	// Heap
 	heap_t *heap = get_heap();
 	heap->end = end;
 	if (!heap->blocks)
 		heap->blocks = block;
+	else
+		block->list.prev = &upper_block()->list;
+
+	// Left neighbour
+	if (block->list.prev)
+		block->list.prev->next = &block->list; 
+
+	
 
 	return block;
 }
@@ -56,7 +69,7 @@ static heap_block_t *find_available_block(size_t size) {
 	heap_block_t *current = heap->blocks;
 
 	if (!current)
-		return create_block(size, ALLOCATED, NULL, NULL);
+		return create_block(size, ALLOCATED);
 
 	while (current->end <= heap->end) {
 		// TODO: implement algorithm
@@ -73,7 +86,7 @@ static heap_block_t *find_available_block(size_t size) {
 			list
 		);
 	}
-	return create_block(size, ALLOCATED, NULL, &current->list);
+	return create_block(size, ALLOCATED);
 }
 
 void *request_block(size_t size) {
