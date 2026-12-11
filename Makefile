@@ -1,10 +1,10 @@
 NAME = ./app
 
 CC = gcc
-CFLAGS = -Wall -Wextra -g #-Werror
+CFLAGS = -Wall -Wextra -Iincl -g #-Werror
 RM = rm -rf
 
-SRC = main.c heap.c di_list.c malloc.c
+SRC = src/main.c src/heap.c src/block.c src/list.c src/malloc.c
 
 OBJ_FOLDER = objs
 OBJ = $(SRC:%.c=$(OBJ_FOLDER)/%.o)

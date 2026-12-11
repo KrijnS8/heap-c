@@ -1,8 +1,6 @@
 #include "malloc.h"
 
-#include <valgrind/valgrind.h>
-
-#include "heap.h"
+#include "block.h"
 
 void *heap_malloc(size_t size) {
 	return request_block(size);
