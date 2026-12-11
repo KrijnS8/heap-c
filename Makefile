@@ -4,7 +4,7 @@ CC = gcc
 CFLAGS = -Wall -Wextra -g #-Werror
 RM = rm -rf
 
-SRC = main.c
+SRC = main.c heap.c di_list.c malloc.c
 
 OBJ_FOLDER = objs
 OBJ = $(SRC:%.c=$(OBJ_FOLDER)/%.o)

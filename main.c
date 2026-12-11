@@ -1,36 +1,45 @@
 #include <unistd.h>
-#include <sys/mman.h>
+
+#include "malloc.h"
 
 // https://stackoverflow.com/questions/2726833/getting-the-start-address-of-the-current-processs-heap
 // https://www.data-structures-in-practice.com/intrusive-linked-lists/
 // https://mohitmishra786.github.io/exploring-os/src/day-18-memory-allocation-algorithms.html
 
+// valgrind
+// https://developers.redhat.com/articles/2022/03/23/use-valgrind-memcheck-custom-memory-manager#the_running_on_valgrind_macro
 
-typedef struct heap_s {
-	void *start;
-	void *end;
-	size_t size;
-}	heap_t;
 
-heap_t *heap_init() {
-	// get program break location and initialise heap struct
-	void *start = sbrk(sizeof(heap_t));
-	void *end = sbrk(0);
+void putnbr(long n)
+{
+    char buffer[20];
+    int i = 0;
 
-	heap_t *heap = start;
+    if (n < 0)
+    {
+        write(1, "-", 1);
+        n = -n;
+    }
+    do
+    {
+        buffer[i++] = '0' + (n % 10);
+        n /= 10;
+    } while (n > 0);
 
-	heap->start = start;
-	heap->end = end;
-	heap->size += sizeof(heap_t);
-
-	return heap;
+    while (i > 0)
+        write(1, &buffer[--i], 1);
 }
 
 int main() {
-	heap_t *heap = init();
 
-	int len = snprintf(heap, sizeof(heap), "%zu\n", sizeof(heap_t));
-	write(STDOUT_FILENO, heap, len);
+	int *i = heap_malloc(sizeof(int));
+	if (!i) {
+		write(STDERR_FILENO, "Error\n", 6);
+	}
+
+	*i = 5000;
+
+	putnbr(*i);
 
 	return (0);
 }
