@@ -9,14 +9,6 @@
 
 // PRIVATE
 
-typedef struct heap_s {
-		void *start;
-		void *end;
-		size_t size;
-		// TODO: add quick lookup for free blocks
-		heap_block_t *blocks;
-}	heap_t;
-
 // TODO: null checks sbrk
 // TODO: metadata and buddy system
 static heap_t *heap_init() {

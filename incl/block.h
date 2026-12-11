@@ -21,8 +21,6 @@ typedef struct heap_block_s {
 	intrusive_list_t list;
 } heap_block_t;
 
-void update_block(heap_block_t *position, size_t size, block_state_t state);
-
 void *request_block(size_t size);
 
 #endif

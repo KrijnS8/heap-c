@@ -19,16 +19,31 @@ static heap_block_t *create_block(
 	intrusive_list_t *next,
 	intrusive_list_t *prev
 ) {
+	// TODO: fix alignment issues
 	void *start = sbrk(sizeof(heap_block_t) + content_size);
 	void *end = sbrk(0);
+	if (start == (void *)-1 || end == (void *)-1) {
+		return NULL;
+	}
 
+	// Own
 	heap_block_t *block = start;
-	block->start = start + sizeof(heap_block_t);
+	block->start = (char *)start + sizeof(heap_block_t);
 	block->end = end;
-	block->size = block->end - block->start;
+	block->size = (char *)block->end - (char *)block->start;
 	block->state = state;
 	block->list.next = next;
 	block->list.prev = prev;
+
+	// Left neighbour
+	if (block->list.prev)
+		block->list.prev->next = &block->list; 
+
+	// Heap
+	heap_t *heap = get_heap();
+	heap->end = end;
+	if (!heap->blocks)
+		heap->blocks = block;
 
 	return block;
 }
@@ -36,26 +51,38 @@ static heap_block_t *create_block(
 static heap_block_t *find_available_block(size_t size) {
 	// search algorithm
 
-	// while (position < end) {
-	// 	heap_block_t *current = position;
-	// 	// TODO: implement algorithm
-	// 	if (current->state == FREE && current->size >= size) {
-	// 		update_block(current, size, ALLOCATED);
-	// 		return current;
-	// 	}
-	// 	position += sizeof(heap_block_t) + current->size;
-	// }
+	heap_t *heap = get_heap();
 
-	// heap_t heap = get_heap();
+	heap_block_t *current = heap->blocks;
 
-	// heap_block_t *block = 
+	if (!current)
+		return create_block(size, ALLOCATED, NULL, NULL);
 
-	return create_block(size, ALLOCATED, NULL, NULL);
+	while (current->end <= heap->end) {
+		// TODO: implement algorithm
+
+		if (current->state == FREE && current->size >= size) {
+			return current;
+		}
+
+		if (!current->list.next)
+			break ;
+		current = container_of(
+			current->list.next,
+			heap_block_t,
+			list
+		);
+	}
+	return create_block(size, ALLOCATED, NULL, &current->list);
 }
 
 void *request_block(size_t size) {
 	
 	heap_block_t *block = find_available_block(size);
+	if (!block)
+		return NULL;
+
+	block->state = ALLOCATED;
 
 	void *ptr = (void *)(block + 1);
 

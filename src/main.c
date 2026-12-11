@@ -1,4 +1,5 @@
 #include <unistd.h>
+#include <string.h>
 
 #include "malloc.h"
 
@@ -35,30 +36,30 @@ int main() {
 	int *i = heap_malloc(sizeof(int));
 	if (!i) {
 		write(STDERR_FILENO, "Error\n", 6);
+		return (1);
 	}
 
 	*i = 5000;
+
+    const char message[] = "Hello world!\n";
+    char *str = heap_malloc(sizeof(message));
+    if (!str) {
+        write(STDERR_FILENO, "Error\n", 6);
+        return (1);
+    }
+    memcpy(str, message, sizeof(message));
+    write(STDOUT_FILENO, str, sizeof(message) - 1);
+
+    const char message1[] = "World hello!\n";
+    char *str1 = heap_malloc(sizeof(message1));
+    if (!str1) {
+        write(STDERR_FILENO, "Error\n", 6);
+        return (1);
+    }
+    memcpy(str1, message1, sizeof(message1));
+    write(STDOUT_FILENO, str1, sizeof(message1) - 1);
 
 	putnbr(*i);
 
 	return (0);
 }
-
-// write(STDOUT_FILENO, "START!\n", 7);
-// void *ptr = (void *)syscall(
-// 	SYS_mmap,
-// 	NULL,
-// 	4096,
-//     PROT_READ | PROT_WRITE,
-//     MAP_PRIVATE | MAP_ANONYMOUS,
-//     -1, 0
-// );
-// if (ptr == MAP_FAILED) {
-// 	write(STDERR_FILENO, "Error!\n", 7);
-// 	return(1);
-// }
-
-// if (syscall(SYS_munmap, ptr, 4096) == -1) {
-// 	write(STDERR_FILENO, "Error!\n", 7);
-// 	return(1);
-// }
