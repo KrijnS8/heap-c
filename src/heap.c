@@ -1,6 +1,7 @@
 #include "heap.h"
 
 #include <unistd.h>
+#include <stdint.h>
 
 #include "block.h"
 
@@ -11,29 +12,24 @@
 
 // TODO: null checks sbrk
 // TODO: metadata and buddy system
-static heap_t *heap_init() {
-	// get program break location and initialise g_heap struct
-	void *start = sbrk(sizeof(heap_t));
-	void *end = sbrk(0);
-	if (start == (void *)-1 || end == (void *)-1) {
+static heap_t *heap_init(heap_t *heap) {
+	heap->start = sbrk(0);
+	if (heap->start  == (void *)(-1))
 		return NULL;
-	}
 
-	heap_t *heap = start;
-
-	heap->start = end;
-	heap->end = end;
+	heap->aligned_start = (void *)ALIGN_UP((uintptr_t)heap->start);
+	heap->end = heap->start;
 	heap->size = 0;
-	heap->blocks = NULL;
+	heap->first_block = NULL;
+	heap->last_block = NULL;
 
 	return heap;
 }
 
 heap_t *get_heap() {
-	static heap_t *heap = NULL;
+	static heap_t heap;
 
-	if (!heap) {
-		heap = heap_init();
-	}
-	return heap;
+	if (!heap.start)
+		return heap_init(&heap);
+	return &heap;
 }
