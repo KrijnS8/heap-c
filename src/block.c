@@ -21,13 +21,16 @@
  * @return Metadata of the created block
  */
 static heap_block_t *create_block(heap_t *heap, size_t content_size) {
-	void *current = sbrk(0);
-	if (current == (void *)-1) 
+	if (content_size > SIZE_MAX - (ALIGNMENT - 1))
 		return NULL;
 	
 	// Add padding if first block
 	size_t padding = 0;
 	if (!heap->first_block) {
+		void *current = sbrk(0);
+		if (current == (void *)-1) 
+			return NULL;
+
 		size_t remainder = (uintptr_t)current % ALIGNMENT;
 		if (remainder != 0)
 			padding = ALIGNMENT - remainder;
@@ -35,9 +38,17 @@ static heap_block_t *create_block(heap_t *heap, size_t content_size) {
 
 	size_t metadata_size = ALIGNED_METADATA_SIZE;
 	size_t aligned_content_size = ALIGN_UP(content_size);
-	size_t total = padding + metadata_size + aligned_content_size;
 
-	void *start = sbrk(total);
+	if (metadata_size > SIZE_MAX - padding ||
+		aligned_content_size > SIZE_MAX - padding - metadata_size)
+		return NULL;
+
+	size_t total = padding + metadata_size + aligned_content_size;
+	if (total > (size_t)INTPTR_MAX ||
+		heap->size > (size_t)INTPTR_MAX - total)
+		return NULL;
+
+	void *start = sbrk((intptr_t)total);
 	if (start == (void *)-1)
 		return NULL;
 
@@ -45,7 +56,8 @@ static heap_block_t *create_block(heap_t *heap, size_t content_size) {
 	heap_block_t *block = (heap_block_t *)((char *)start + padding);
 	block->start = (char *)block + metadata_size;
 	block->end = (char *)block->start + aligned_content_size;
-	block->size = aligned_content_size;
+	block->size = 0;
+	block->aligned_size = aligned_content_size;
 	block->state = BLOCK_FREE;
 	block->list.next = NULL;
 	block->list.prev = NULL;
@@ -80,7 +92,7 @@ static int remove_last_block(heap_t *heap) {
 	if (block->state != BLOCK_FREE)
 		return 0;
 	
-	size_t size = ALIGNED_METADATA_SIZE + block->size;
+	size_t size = ALIGNED_METADATA_SIZE + block->aligned_size;
 	if (block == heap->first_block)
 		size += (char *)heap->aligned_start - (char *)heap->start;
 
@@ -124,7 +136,7 @@ static heap_block_t *find_available_block(heap_t *heap, size_t size) {
 	while (1) {
 		// TODO: implement algorithm
 
-		if (current->state == BLOCK_FREE && current->size >= size) {
+		if (current->state == BLOCK_FREE && current->aligned_size >= size) {
 			return current;
 		}
 
@@ -159,7 +171,7 @@ void coalesce_block(heap_t *heap, heap_block_t *block) {
 			break;
 		
 		block->end = next_block->end;
-		block->size += ALIGNED_METADATA_SIZE + next_block->size;
+		block->aligned_size += ALIGNED_METADATA_SIZE + next_block->aligned_size;
 		block->list.next = next->next;
 		if (block->list.next)
 			block->list.next->prev = &block->list;
@@ -171,7 +183,7 @@ void coalesce_block(heap_t *heap, heap_block_t *block) {
 			break;
 
 		prev_block->end = block->end;
-		prev_block->size += ALIGNED_METADATA_SIZE + block->size;
+		prev_block->aligned_size += ALIGNED_METADATA_SIZE + block->aligned_size;
 		prev_block->list.next = block->list.next;
 		if (prev_block->list.next)
 			prev_block->list.next->prev = &prev_block->list;
@@ -182,6 +194,32 @@ void coalesce_block(heap_t *heap, heap_block_t *block) {
 		heap->last_block = block;
 		remove_last_block(heap);
 	}
+}
+
+/**
+ * Set content of block to null
+ * @param block Pointer to memory block
+ */
+void set_null(heap_block_t *block) {
+	size_t size = block->aligned_size;
+	char *ptr = block->start;
+
+	for (size_t i = 0; i < size; i++) {
+		ptr[i] = '\0';
+	}
+}
+
+bool can_resize(heap_block_t *block, size_t size) {
+	size_t aligned_size = ALIGN_UP(size);
+
+	if (!block->list.next)
+		return true;
+
+	heap_block_t *next = container_of(block->list.next, heap_block_t, list);
+
+	if (next->state == BLOCK_FREE && (char *)block->end + aligned_size <= (char *)next->end)
+		return true;
+	return false;
 }
 
 
@@ -202,11 +240,14 @@ void free_block(void *ptr) {
     	abort();
 	}
 
+	block->size = 0;
 	block->state = BLOCK_FREE;
 	coalesce_block(heap, block);
 }
 
-void *request_block(size_t size) {
+
+
+void *request_block(size_t size, bool init_as_null) {
 	
 	heap_t *heap = get_heap();
 	if (!heap)
@@ -216,10 +257,38 @@ void *request_block(size_t size) {
 	if (!block)
 		return NULL;
 
+	if (init_as_null)
+		set_null(block);
+
+	block->size = size;
 	block->state = BLOCK_ALLOCATED;
 
 	void *ptr = block->start;
 
 	VALGRIND_MALLOCLIKE_BLOCK(ptr, size, 0, 0);
 	return ptr;
+}
+
+
+void *resize_block(void *ptr, size_t size) {
+	// TODO: null check and behaviour when ptr is not pointing to the start of the content
+	heap_block_t *block = (heap_block_t*)((char *)ptr - ALIGNED_METADATA_SIZE);
+
+	heap_t *heap = get_heap();
+	if (!heap)
+		return NULL;
+	
+	// TODO: check if ptr is last block and you can increase heap only by added size
+	if (can_resize(ptr, size)) {
+		// in place resize
+	}
+	else {
+		// new block
+		size_t current_size = block->size;
+		heap_block_t *new_block = request_block(current_size + size, false);
+		(void)new_block;	
+		// move data
+		// free old block
+	}
+	return NULL;
 }
