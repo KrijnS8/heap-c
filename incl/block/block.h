@@ -6,6 +6,8 @@
 
 #include "list.h"
 
+#define ALIGNED_METADATA_SIZE ALIGN_UP(sizeof(heap_block_t))
+
 typedef enum block_state_e {
 	BLOCK_FREE,
 	BLOCK_ALLOCATED,

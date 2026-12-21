@@ -3,7 +3,7 @@
 #include <unistd.h>
 #include <stdint.h>
 
-#include "block.h"
+#include "block/block.h"
 
 // https://alphaknowledge.in/articles/buddy-system-memory-allocation-technique
 // TODO: make second implementation using buddy system

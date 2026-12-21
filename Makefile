@@ -1,10 +1,11 @@
 NAME = ./app
 
 CC = gcc
-CFLAGS = -Wall -Wextra -Iincl -g #-Werror
+CFLAGS = -Wall -Wextra -Iincl -Iincl/block -g #-Werror
 RM = rm -rf
 
-SRC = src/main.c src/heap.c src/block.c src/list.c src/malloc.c
+SRC = src/main.c src/heap.c src/list.c src/malloc.c src/block/block.c \
+		src/block/coalesce.c src/block/resize.c
 
 OBJ_FOLDER = objs
 OBJ = $(SRC:%.c=$(OBJ_FOLDER)/%.o)
@@ -27,5 +28,4 @@ fclean: clean
 re: fclean all
 
 .PHONY: all clean fclean re
-	
 	

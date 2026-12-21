@@ -1,4 +1,4 @@
-#include "block.h"
+#include "block/block.h"
 
 #include <unistd.h>
 #include <stdlib.h>
@@ -7,11 +7,33 @@
 #include <stdint.h>
 
 #include "heap.h"
-
-#define ALIGNED_METADATA_SIZE ALIGN_UP(sizeof(heap_block_t))
+#include "resize.h"
+#include "coalesce.h"
 
 
 // PRIVATE
+
+
+/**
+ * Set content of block to null
+ * @param block Pointer to memory block
+ */
+static void set_null(heap_block_t *block) {
+	size_t size = block->aligned_size;
+	char *ptr = block->start;
+
+	for (size_t i = 0; i < size; i++) {
+		ptr[i] = '\0';
+	}
+}
+
+
+static void *my_memcpy(void *dest, const void *src, size_t n) {
+	for (size_t i = 0; i < n; i++)
+		((unsigned char *)dest)[i] = ((unsigned char *)src)[i];
+	return dest;
+}
+
 
 /**
  * Create a new memory block of a certain size;
@@ -21,6 +43,8 @@
  * @return Metadata of the created block
  */
 static heap_block_t *create_block(heap_t *heap, size_t content_size) {
+	// TODO: check if last block is free and can be merged
+
 	if (content_size > SIZE_MAX - (ALIGNMENT - 1))
 		return NULL;
 	
@@ -80,48 +104,6 @@ static heap_block_t *create_block(heap_t *heap, size_t content_size) {
 
 
 /**
- * Remove the mast memory block from the heap if it is free.
- * @param heap Pointer to the heap
- * @retval 1 Block successfully removed
- * @retval 0 Block is not free
- * @retval -1 sbrk failed
- */
-static int remove_last_block(heap_t *heap) {
-	heap_block_t *block = heap->last_block;
-
-	if (block->state != BLOCK_FREE)
-		return 0;
-	
-	size_t size = ALIGNED_METADATA_SIZE + block->aligned_size;
-	if (block == heap->first_block)
-		size += (char *)heap->aligned_start - (char *)heap->start;
-
-	intrusive_list_t *prev = block->list.prev;
-	
-	void *res = sbrk(-(intptr_t)size);
-	if (res == (void *)-1)
-		return -1;
-
-	heap->size -= size;
-	if (!prev) {
-		heap->first_block = NULL;
-		heap->last_block = NULL;
-		heap->end = heap->start;
-		return 1;
-	}
-
-	heap->last_block = container_of(
-		prev,
-		heap_block_t,
-		list
-	);
-	heap->end = block;
-	heap->last_block->list.next = NULL;
-	return 1;
-}
-
-
-/**
  * Find first available block in heap or create new if none exist.
  * @param heap Pointer to the heap
  * @param size Size of requested block
@@ -137,6 +119,7 @@ static heap_block_t *find_available_block(heap_t *heap, size_t size) {
 		// TODO: implement algorithm
 
 		if (current->state == BLOCK_FREE && current->aligned_size >= size) {
+			// split block up and only return for needed size
 			return current;
 		}
 
@@ -149,77 +132,6 @@ static heap_block_t *find_available_block(heap_t *heap, size_t size) {
 		);
 	}
 	return create_block(heap, size);
-}
-
-
-
-/**
- * Merge freed block with neighbouring free blocks; this function might remove the block pointed to by block.
- * @param heap Pointer to the heap
- * @param block Memory block to coalesce; must be BLOCK_FREE
- */
-void coalesce_block(heap_t *heap, heap_block_t *block) {
-	intrusive_list_t *next = block->list.next;
-	intrusive_list_t *prev = block->list.prev;
-
-	if (block->state != BLOCK_FREE)
-		return ;
-
-	while (next) {
-		heap_block_t *next_block = container_of(next, heap_block_t, list);
-		if (next_block->state != BLOCK_FREE)
-			break;
-		
-		block->end = next_block->end;
-		block->aligned_size += ALIGNED_METADATA_SIZE + next_block->aligned_size;
-		block->list.next = next->next;
-		if (block->list.next)
-			block->list.next->prev = &block->list;
-		next = block->list.next;
-	}
-	while (prev) {
-		heap_block_t *prev_block = container_of(prev, heap_block_t, list);
-		if (prev_block->state != BLOCK_FREE)
-			break;
-
-		prev_block->end = block->end;
-		prev_block->aligned_size += ALIGNED_METADATA_SIZE + block->aligned_size;
-		prev_block->list.next = block->list.next;
-		if (prev_block->list.next)
-			prev_block->list.next->prev = &prev_block->list;
-		block = prev_block;
-		prev = block->list.prev;
-	}
-	if (!next) {
-		heap->last_block = block;
-		remove_last_block(heap);
-	}
-}
-
-/**
- * Set content of block to null
- * @param block Pointer to memory block
- */
-void set_null(heap_block_t *block) {
-	size_t size = block->aligned_size;
-	char *ptr = block->start;
-
-	for (size_t i = 0; i < size; i++) {
-		ptr[i] = '\0';
-	}
-}
-
-bool can_resize(heap_block_t *block, size_t size) {
-	size_t aligned_size = ALIGN_UP(size);
-
-	if (!block->list.next)
-		return true;
-
-	heap_block_t *next = container_of(block->list.next, heap_block_t, list);
-
-	if (next->state == BLOCK_FREE && (char *)block->end + aligned_size <= (char *)next->end)
-		return true;
-	return false;
 }
 
 
@@ -246,7 +158,6 @@ void free_block(void *ptr) {
 }
 
 
-
 void *request_block(size_t size, bool init_as_null) {
 	
 	heap_t *heap = get_heap();
@@ -270,9 +181,17 @@ void *request_block(size_t size, bool init_as_null) {
 }
 
 
+/**
+ * Make sure ptr points to the start of an allocated block, if not this results in undefined behaviour (and will probably crash your program)
+ */
 void *resize_block(void *ptr, size_t size) {
 	// TODO: null check and behaviour when ptr is not pointing to the start of the content
 	heap_block_t *block = (heap_block_t*)((char *)ptr - ALIGNED_METADATA_SIZE);
+	if (!block)
+		return request_block(size, false);
+	if (ptr && size == 0)
+		free_block(ptr);
+	
 
 	heap_t *heap = get_heap();
 	if (!heap)
@@ -284,11 +203,10 @@ void *resize_block(void *ptr, size_t size) {
 	}
 	else {
 		// new block
-		size_t current_size = block->size;
-		heap_block_t *new_block = request_block(current_size + size, false);
-		(void)new_block;	
-		// move data
-		// free old block
+		heap_block_t *new_block = request_block(size, false);
+		my_memcpy(new_block->start, new_block->start, new_block->size);
+		free_block(block);
+		return new_block;
 	}
 	return NULL;
 }

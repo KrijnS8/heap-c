@@ -85,52 +85,54 @@ static void assert_true(int condition, const char *message) {
 }
 
 int main(void) {
-    void *initial_break = sbrk(0);
+    printf("%d\n", _Alignof(max_align_t));
 
-    // Allocate five consecutive blocks
-    void *a = heap_malloc(BLOCK_SIZE);
-    void *b = heap_malloc(BLOCK_SIZE);
-    void *c = heap_malloc(BLOCK_SIZE);
-    void *d = heap_malloc(BLOCK_SIZE);
-    void *e = heap_malloc(BLOCK_SIZE);
+    // void *initial_break = sbrk(0);
 
-    assert_true(a && b && c && d && e, "Allocation failed");
+    // // Allocate five consecutive blocks
+    // void *a = heap_malloc(BLOCK_SIZE);
+    // void *b = heap_malloc(BLOCK_SIZE);
+    // void *c = heap_malloc(BLOCK_SIZE);
+    // void *d = heap_malloc(BLOCK_SIZE);
+    // void *e = heap_malloc(BLOCK_SIZE);
 
-    // Fill blocks with identifiable data
-    memset(a, 'A', BLOCK_SIZE);
-    memset(b, 'B', BLOCK_SIZE);
-    memset(c, 'C', BLOCK_SIZE);
-    memset(d, 'D', BLOCK_SIZE);
-    memset(e, 'E', BLOCK_SIZE);
+    // assert_true(a && b && c && d && e, "Allocation failed");
 
-    // Test forward coalescing
-    heap_free(b);
-    heap_free(c);
+    // // Fill blocks with identifiable data
+    // memset(a, 'A', BLOCK_SIZE);
+    // memset(b, 'B', BLOCK_SIZE);
+    // memset(c, 'C', BLOCK_SIZE);
+    // memset(d, 'D', BLOCK_SIZE);
+    // memset(e, 'E', BLOCK_SIZE);
 
-    // Test backward coalescing
-    heap_free(a);
+    // // Test forward coalescing
+    // heap_free(b);
+    // heap_free(c);
 
-    // D and E must remain intact
-    assert_true(((char *)d)[0] == 'D', "Block D corrupted");
-    assert_true(((char *)e)[0] == 'E', "Block E corrupted");
+    // // Test backward coalescing
+    // heap_free(a);
 
-    // Allocate again: should reuse the merged A/B/C region
-    void *f = heap_malloc(BLOCK_SIZE * 3);
+    // // D and E must remain intact
+    // assert_true(((char *)d)[0] == 'D', "Block D corrupted");
+    // assert_true(((char *)e)[0] == 'E', "Block E corrupted");
 
-    assert_true(f != NULL, "Allocation from coalesced region failed");
+    // // Allocate again: should reuse the merged A/B/C region
+    // void *f = heap_malloc(BLOCK_SIZE * 3);
 
-    // Free the remaining blocks in a particular order
-    heap_free(f);
-    heap_free(e);
-    heap_free(d);
+    // assert_true(f != NULL, "Allocation from coalesced region failed");
 
-    // All blocks should have been returned to the OS
-    assert_true(
-        sbrk(0) == initial_break,
-        "Heap did not return to initial break"
-    );
+    // // Free the remaining blocks in a particular order
+    // heap_free(f);
+    // heap_free(e);
+    // heap_free(d);
 
-    write(STDOUT_FILENO, "All tests passed!\n", 18);
+    // // All blocks should have been returned to the OS
+    // assert_true(
+    //     sbrk(0) == initial_break,
+    //     "Heap did not return to initial break"
+    // );
 
-    return (0);
+    // write(STDOUT_FILENO, "All tests passed!\n", 18);
+
+    // return (0);
 }

@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 
-#include "block.h"
+#include "block/block.h"
 
 void *heap_malloc(size_t size) {
 	return request_block(size, false);
