@@ -21,16 +21,13 @@ static int remove_last_block(heap_t *heap) {
 		size += (char *)heap->aligned_start - (char *)heap->start;
 
 	intrusive_list_t *prev = block->list.prev;
-	
-	void *res = sbrk(-(intptr_t)size);
-	if (res == (void *)-1)
+
+	if (!shrink_heap(heap, size))
 		return -1;
 
-	heap->size -= size;
 	if (!prev) {
 		heap->first_block = NULL;
 		heap->last_block = NULL;
-		heap->end = heap->start;
 		return 1;
 	}
 
@@ -39,7 +36,6 @@ static int remove_last_block(heap_t *heap) {
 		heap_block_t,
 		list
 	);
-	heap->end = block;
 	heap->last_block->list.next = NULL;
 	return 1;
 }

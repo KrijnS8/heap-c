@@ -20,7 +20,7 @@ typedef enum block_state_e {
  * @param start Start address of the block's content
  * @param end End address of block's content (exclusive)
  * @param size Requested content size in bytes; zero when free
- * @param aligned_size Available content space in bytes (aligned)
+ * @param aligned_size Available content space in bytes (including alignment and fragmentation)
  * @param state Current state of the block [BLOCK_FREE, BLOCK_ALLOCATED]
  * @param list Intrusive list node linking this block to neighbouring blocks
  */

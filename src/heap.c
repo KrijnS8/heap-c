@@ -26,10 +26,38 @@ static heap_t *heap_init(heap_t *heap) {
 	return heap;
 }
 
+
 heap_t *get_heap() {
 	static heap_t heap;
 
 	if (!heap.start)
 		return heap_init(&heap);
 	return &heap;
+}
+
+
+void *increase_heap(heap_t *heap, size_t to_increase) {
+	void *start = sbrk((intptr_t)to_increase);
+	if (start == (void *)-1)
+		return NULL;
+		
+	heap->end = (char *)heap->end + to_increase;
+	heap->size += to_increase;
+	
+	return start;
+}
+
+
+bool shrink_heap(heap_t *heap, size_t to_shrink) {
+    if (to_shrink > heap->size)
+        return false;
+
+	void *res = sbrk(-(intptr_t)to_shrink);
+	if (res == (void *)-1)
+		return false;
+	
+	heap->end = (char *)heap->end - to_shrink;
+	heap->size -= to_shrink;
+
+	return true;
 }

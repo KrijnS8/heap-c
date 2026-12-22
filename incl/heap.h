@@ -3,6 +3,7 @@
  #define HEAP_H
 
 #include <unistd.h>
+#include <stdbool.h>
 
 #define ALIGNMENT _Alignof(max_align_t)
 #define ALIGN_UP(size)\
@@ -29,5 +30,7 @@ typedef struct heap_s {
 }	heap_t;
 
 heap_t *get_heap();
+void *increase_heap(heap_t *heap, size_t to_increase);
+bool shrink_heap(heap_t *heap, size_t to_shrink);
 
 #endif

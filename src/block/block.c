@@ -50,15 +50,8 @@ static heap_block_t *create_block(heap_t *heap, size_t content_size) {
 	
 	// Add padding if first block
 	size_t padding = 0;
-	if (!heap->first_block) {
-		void *current = sbrk(0);
-		if (current == (void *)-1) 
-			return NULL;
-
-		size_t remainder = (uintptr_t)current % ALIGNMENT;
-		if (remainder != 0)
-			padding = ALIGNMENT - remainder;
-	}
+	if (!heap->first_block)
+		padding = (char *)heap->aligned_start - (char *)heap->start;
 
 	size_t metadata_size = ALIGNED_METADATA_SIZE;
 	size_t aligned_content_size = ALIGN_UP(content_size);
@@ -72,8 +65,8 @@ static heap_block_t *create_block(heap_t *heap, size_t content_size) {
 		heap->size > (size_t)INTPTR_MAX - total)
 		return NULL;
 
-	void *start = sbrk((intptr_t)total);
-	if (start == (void *)-1)
+	void *start = increase_heap(heap, total);
+	if (!start)
 		return NULL;
 
 	// Own
@@ -87,8 +80,6 @@ static heap_block_t *create_block(heap_t *heap, size_t content_size) {
 	block->list.prev = NULL;
 
 	// Heap
-	heap->end = block->end;
-	heap->size += total;
 	if (!heap->first_block)
 		heap->first_block = block;
 	else
